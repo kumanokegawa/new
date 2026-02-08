@@ -1,0 +1,920 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>1週間計画</title>
+  <style>
+    :root{
+      --bg:#0b0f19;
+      --text:#e8eefc;
+      --muted:#a9b6d6;
+      --accent:#7aa2ff;
+      --danger:#ff6b6b;
+      --ok:#3ddc97;
+      --pxPerMin: 1px; /* 1分=1px（6:00〜24:00で高さ1080px） */
+      --dayColWidth: 180px;
+      --timeColWidth: 70px;
+      --hourRowHeight: 60px; /* 60分×1px */
+      --radius: 14px;
+      --shadow: 0 14px 40px rgba(0,0,0,.35);
+      --font: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, "Hiragino Sans", "Noto Sans JP", "Yu Gothic", "Meiryo", sans-serif;
+    }
+
+    *{ box-sizing:border-box; }
+    html,body{ height:100%; }
+    body{
+      margin:0;
+      font-family:var(--font);
+      background: radial-gradient(1200px 800px at 20% 10%, rgba(122,162,255,.15), transparent 60%),
+                  radial-gradient(800px 600px at 80% 20%, rgba(61,220,151,.10), transparent 55%),
+                  var(--bg);
+      color:var(--text);
+    }
+
+    .wrap{ max-width: 1320px; margin: 22px auto 36px; padding: 0 14px; }
+
+    header{
+      display:flex;
+      align-items:flex-end;
+      justify-content:space-between;
+      gap:14px;
+      margin-bottom: 14px;
+      flex-wrap: wrap;
+    }
+    h1{ margin:0; font-size: 22px; letter-spacing: .02em; }
+    .sub{ margin:6px 0 0; color:var(--muted); font-size: 13px; line-height:1.45; }
+
+    .toolbar{ display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
+
+    button{
+      border: 1px solid rgba(255,255,255,.10);
+      background: linear-gradient(180deg, rgba(255,255,255,.08), rgba(255,255,255,.02));
+      color: var(--text);
+      padding: 10px 12px;
+      border-radius: 12px;
+      cursor:pointer;
+      box-shadow: 0 10px 24px rgba(0,0,0,.25);
+      transition: transform .06s ease, border-color .2s ease, background .2s ease;
+      font-weight: 650;
+      font-size: 13px;
+      user-select:none;
+    }
+    button:hover{ border-color: rgba(122,162,255,.55); }
+    button:active{ transform: translateY(1px); }
+    button.primary{
+      background: linear-gradient(180deg, rgba(122,162,255,.22), rgba(122,162,255,.06));
+      border-color: rgba(122,162,255,.40);
+    }
+    button.danger{
+      background: linear-gradient(180deg, rgba(255,107,107,.20), rgba(255,107,107,.06));
+      border-color: rgba(255,107,107,.40);
+    }
+
+    .pill{
+      display:inline-flex;
+      gap:8px;
+      align-items:center;
+      padding:8px 10px;
+      border-radius: 999px;
+      border: 1px solid rgba(255,255,255,.10);
+      background: rgba(255,255,255,.04);
+      color: var(--muted);
+      font-size: 12px;
+      user-select:none;
+    }
+    .dot{ width:10px; height:10px; border-radius: 50%; background: var(--accent); }
+
+    .stack{ display:flex; flex-direction:column; gap:14px; }
+
+    .card{
+      background: linear-gradient(180deg, rgba(255,255,255,.06), rgba(255,255,255,.02));
+      border: 1px solid rgba(255,255,255,.10);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      overflow:hidden;
+    }
+
+    .cardHead{
+      padding: 12px 14px;
+      border-bottom: 1px solid rgba(255,255,255,.10);
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      gap:10px;
+      background: rgba(0,0,0,.12);
+      flex-wrap: wrap;
+    }
+    .cardTitle{ font-weight: 800; letter-spacing: .02em; font-size: 14px; margin:0; }
+    .cardBody{ padding: 14px; }
+
+    label{ display:block; font-size: 12px; color: var(--muted); margin: 10px 0 6px; }
+    input, select{
+      width: 100%;
+      padding: 10px 10px;
+      border-radius: 12px;
+      border: 1px solid rgba(255,255,255,.12);
+      background: rgba(0,0,0,.18);
+      color: var(--text);
+      outline:none;
+      font-size: 14px;
+    }
+    input[type="color"]{ height: 42px; padding: 4px; }
+
+    .row2{ display:grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .row3{ display:grid; grid-template-columns: 1.1fr 0.9fr 0.9fr; gap: 10px; }
+    @media (max-width: 720px){
+      .row2, .row3{ grid-template-columns: 1fr; }
+    }
+
+    .hint{ margin-top:10px; color: var(--muted); font-size: 12px; line-height:1.45; }
+
+    /* Timetable */
+    .timetableWrap{ padding: 0; }
+
+    .ttHeader{
+      display:grid;
+      grid-template-columns: var(--timeColWidth) repeat(7, var(--dayColWidth));
+      border-bottom: 1px solid rgba(255,255,255,.10);
+      background: rgba(0,0,0,.10);
+    }
+    .ttHeader .cell{
+      padding: 10px 8px;
+      font-size: 12px;
+      color: var(--muted);
+      border-right: 1px solid rgba(255,255,255,.06);
+      text-align:center;
+      user-select:none;
+      font-weight: 700;
+    }
+    .ttHeader .cell:first-child{ text-align:left; padding-left: 12px; }
+
+    .ttBody{
+      display:grid;
+      grid-template-columns: var(--timeColWidth) repeat(7, var(--dayColWidth));
+      max-height: calc(100vh - 260px);
+      overflow:auto;
+    }
+
+    .timeCol{ background: rgba(0,0,0,.08); border-right: 1px solid rgba(255,255,255,.10); }
+    .timeLabel{
+      height: var(--hourRowHeight);
+      border-bottom: 1px solid rgba(255,255,255,.06);
+      padding: 10px 10px;
+      font-size: 12px;
+      color: var(--muted);
+      user-select:none;
+    }
+
+    .dayCol{
+      position: relative;
+      height: calc(18 * var(--hourRowHeight));
+      border-right: 1px solid rgba(255,255,255,.06);
+      background:
+        repeating-linear-gradient(
+          to bottom,
+          rgba(255,255,255,.06) 0px,
+          rgba(255,255,255,.06) 1px,
+          transparent 1px,
+          transparent var(--hourRowHeight)
+        );
+    }
+    .dayCol:last-child{ border-right:none; }
+
+    .event{
+      position:absolute;
+      left: 6px;
+      right: 6px;
+      border-radius: 12px;
+      padding: 8px 10px;
+      font-size: 12px;
+      line-height: 1.2;
+      border: 1px solid rgba(255,255,255,.18);
+      box-shadow: 0 10px 24px rgba(0,0,0,.28);
+      overflow:hidden;
+      cursor: default;
+      user-select:none;
+    }
+
+    .event small{ display:block; opacity:.9; margin-top:4px; font-size: 11px; }
+
+    .event.editable{ outline: 2px dashed rgba(122,162,255,.85); outline-offset: 2px; cursor: pointer; }
+
+    .event .badge{
+      display:inline-flex;
+      gap:6px;
+      align-items:center;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: rgba(0,0,0,.18);
+      border: 1px solid rgba(255,255,255,.18);
+      font-weight: 750;
+    }
+
+    .event .badge .sw{ width:10px; height:10px; border-radius: 3px; background: rgba(255,255,255,.7); }
+
+    /* Summary */
+    .summaryTable{ width:100%; border-collapse: collapse; }
+    .summaryTable th, .summaryTable td{
+      border-top: 1px solid rgba(255,255,255,.10);
+      padding: 10px 8px;
+      text-align:left;
+      font-size: 13px;
+      vertical-align: top;
+    }
+    .summaryTable th{ color: var(--muted); font-weight: 700; }
+    .swatch{
+      width: 16px; height: 16px; border-radius: 5px;
+      border: 1px solid rgba(255,255,255,.25);
+      display:inline-block;
+      margin-right: 8px;
+      vertical-align: -3px;
+    }
+
+    /* Modal */
+    .modalBackdrop{
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,.62);
+      display:none;
+      align-items:center;
+      justify-content:center;
+      padding: 14px;
+      z-index: 50;
+    }
+    .modal{
+      width: min(560px, 100%);
+      background: linear-gradient(180deg, rgba(255,255,255,.08), rgba(255,255,255,.03));
+      border: 1px solid rgba(255,255,255,.12);
+      border-radius: 16px;
+      box-shadow: var(--shadow);
+      overflow:hidden;
+    }
+    .modalHead{
+      padding: 12px 14px;
+      border-bottom: 1px solid rgba(255,255,255,.10);
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      gap:10px;
+      background: rgba(0,0,0,.12);
+    }
+    .modalBody{ padding: 14px; }
+    .modalFoot{
+      padding: 12px 14px;
+      border-top: 1px solid rgba(255,255,255,.10);
+      display:flex;
+      justify-content:flex-end;
+      gap:10px;
+      background: rgba(0,0,0,.08);
+      flex-wrap: wrap;
+    }
+
+    .mono{ font-variant-numeric: tabular-nums; font-feature-settings: "tnum" 1; }
+    .footerNote{ color: var(--muted); font-size: 12px; margin-top: 10px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div>
+        <h1>1週間計画</h1>
+        <p class="sub">日曜始まり／6:00〜24:00／分単位の予定／カテゴリ（色＋カテゴリ名）対応。データはローカルストレージに保存されます。</p>
+      </div>
+      <div class="toolbar">
+        <span class="pill"><span class="dot" id="editDot"></span><span id="modeLabel">通常モード</span></span>
+        <button class="primary" id="toggleEditBtn" type="button">編集モードにする</button>
+        <button class="danger" id="resetBtn" type="button" title="全データを削除">全消去</button>
+      </div>
+    </header>
+
+    <div class="stack">
+      <!-- 1) Timetable -->
+      <section class="card timetableWrap">
+        <div class="cardHead">
+          <p class="cardTitle">時間割（週）</p>
+          <span class="pill"><span class="dot" style="background:var(--accent)"></span><span class="mono">6:00–24:00</span></span>
+        </div>
+        <div class="ttHeader" id="ttHeader"></div>
+        <div class="ttBody" id="ttBody"></div>
+      </section>
+
+      <!-- 2) Weekly summary -->
+      <section class="card">
+        <div class="cardHead">
+          <p class="cardTitle">週の合計（カテゴリ×予定名で集計）</p>
+          <span class="pill"><span class="dot" style="background: rgba(255,255,255,.6)"></span><span id="totalAll" class="mono">合計: 0:00</span></span>
+        </div>
+        <div class="cardBody">
+          <div id="summaryArea"></div>
+          <div class="footerNote">※ 同じカテゴリ（色＋カテゴリ名）・同じ予定名はまとめて合算されます。色を複数の予定で共有してOKです。</div>
+        </div>
+      </section>
+
+      <!-- 3) Add form -->
+      <section class="card">
+        <div class="cardHead">
+          <p class="cardTitle">予定の追加フォーム</p>
+          <span class="pill" title="分単位でもOK"><span class="dot" style="background: var(--ok)"></span>分単位対応</span>
+        </div>
+        <div class="cardBody">
+          <form id="addForm">
+            <div class="row2">
+              <div>
+                <label for="day">曜日</label>
+                <select id="day" required>
+                  <option value="0">日</option>
+                  <option value="1">月</option>
+                  <option value="2">火</option>
+                  <option value="3">水</option>
+                  <option value="4">木</option>
+                  <option value="5">金</option>
+                  <option value="6">土</option>
+                </select>
+              </div>
+              <div>
+                <label for="start">開始時刻</label>
+                <input id="start" type="time" value="06:00" step="60" required />
+              </div>
+            </div>
+
+            <div class="row3">
+              <div>
+                <label for="duration">何分（例: 90）</label>
+                <input id="duration" type="number" min="1" step="1" value="60" required />
+              </div>
+              <div>
+                <label for="color">カテゴリ色</label>
+                <input id="color" type="color" value="#7aa2ff" />
+              </div>
+              <div>
+                <label for="catName">カテゴリ名</label>
+                <input id="catName" type="text" placeholder="例: 英語 / 運動 / バイト" maxlength="20" />
+              </div>
+            </div>
+
+            <label for="label">時間割に表示する文字（教科/予定名）</label>
+            <input id="label" type="text" placeholder="例: 分子生物学 / ランニング / バイト" required maxlength="40" />
+
+            <div style="display:flex; gap:10px; margin-top: 12px; flex-wrap:wrap;">
+              <button class="primary" type="submit">追加</button>
+              <button type="button" id="fillNowBtn" title="今の時刻に合わせて開始時刻を入れる">開始を今に</button>
+            </div>
+
+            <div class="hint">
+              ・表示範囲は <b class="mono">6:00〜24:00</b> です（それ以外は自動で丸めます）。<br>
+              ・編集モード中は、時間割上の予定をクリックすると編集/削除できます。<br>
+              ・カテゴリ名は空でもOK（その場合は色だけでカテゴリ化されます）。
+            </div>
+          </form>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <!-- Modal for edit -->
+  <div class="modalBackdrop" id="modalBackdrop" aria-hidden="true">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+      <div class="modalHead">
+        <p class="cardTitle" id="modalTitle">予定を編集</p>
+        <button type="button" id="closeModalBtn" title="閉じる">閉じる</button>
+      </div>
+      <div class="modalBody">
+        <input type="hidden" id="editId" />
+
+        <div class="row2">
+          <div>
+            <label for="editDay">曜日</label>
+            <select id="editDay" required>
+              <option value="0">日</option>
+              <option value="1">月</option>
+              <option value="2">火</option>
+              <option value="3">水</option>
+              <option value="4">木</option>
+              <option value="5">金</option>
+              <option value="6">土</option>
+            </select>
+          </div>
+          <div>
+            <label for="editStart">開始時刻</label>
+            <input id="editStart" type="time" step="60" required />
+          </div>
+        </div>
+
+        <div class="row3">
+          <div>
+            <label for="editDuration">何分</label>
+            <input id="editDuration" type="number" min="1" step="1" required />
+          </div>
+          <div>
+            <label for="editColor">カテゴリ色</label>
+            <input id="editColor" type="color" />
+          </div>
+          <div>
+            <label for="editCatName">カテゴリ名</label>
+            <input id="editCatName" type="text" maxlength="20" />
+          </div>
+        </div>
+
+        <label for="editLabel">時間割に表示する文字</label>
+        <input id="editLabel" type="text" maxlength="40" required />
+
+        <div class="hint" id="editHint"></div>
+      </div>
+      <div class="modalFoot">
+        <button type="button" class="danger" id="deleteBtn">削除</button>
+        <button type="button" id="saveBtn" class="primary">保存</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // ====== Config ======
+    const STORAGE_KEY = 'weeklyPlanner_v2';
+    const DAYS = ['日','月','火','水','木','金','土'];
+    const START_HOUR = 6;
+    const END_HOUR = 24; // exclusive
+    const PX_PER_MIN = 1;
+
+    // ====== State ======
+    /** @type {{id:string, day:number, startMin:number, durationMin:number, color:string, categoryName:string, label:string}[]} */
+    let events = [];
+    let editMode = false;
+
+    // ====== Elements ======
+    const ttHeader = document.getElementById('ttHeader');
+    const ttBody = document.getElementById('ttBody');
+
+    const addForm = document.getElementById('addForm');
+    const dayEl = document.getElementById('day');
+    const startEl = document.getElementById('start');
+    const durationEl = document.getElementById('duration');
+    const colorEl = document.getElementById('color');
+    const catNameEl = document.getElementById('catName');
+    const labelEl = document.getElementById('label');
+
+    const toggleEditBtn = document.getElementById('toggleEditBtn');
+    const modeLabel = document.getElementById('modeLabel');
+    const editDot = document.getElementById('editDot');
+    const resetBtn = document.getElementById('resetBtn');
+    const fillNowBtn = document.getElementById('fillNowBtn');
+
+    const summaryArea = document.getElementById('summaryArea');
+    const totalAll = document.getElementById('totalAll');
+
+    const modalBackdrop = document.getElementById('modalBackdrop');
+    const closeModalBtn = document.getElementById('closeModalBtn');
+    const saveBtn = document.getElementById('saveBtn');
+    const deleteBtn = document.getElementById('deleteBtn');
+
+    const editIdEl = document.getElementById('editId');
+    const editDayEl = document.getElementById('editDay');
+    const editStartEl = document.getElementById('editStart');
+    const editDurationEl = document.getElementById('editDuration');
+    const editColorEl = document.getElementById('editColor');
+    const editCatNameEl = document.getElementById('editCatName');
+    const editLabelEl = document.getElementById('editLabel');
+    const editHint = document.getElementById('editHint');
+
+    // ====== Utils ======
+    function pad2(n){ return String(n).padStart(2,'0'); }
+
+    function minsToHHMM(totalMin){
+      const h = Math.floor(totalMin/60);
+      const m = totalMin%60;
+      return `${pad2(h)}:${pad2(m)}`;
+    }
+
+    function hhmmToMins(hhmm){
+      if(!hhmm || !/^[0-2]\d:\d\d$/.test(hhmm)) return null;
+      const [h,m] = hhmm.split(':').map(Number);
+      return h*60 + m;
+    }
+
+    function clamp(n, min, max){ return Math.max(min, Math.min(max, n)); }
+
+    function uid(){
+      return `e_${Date.now().toString(36)}_${Math.random().toString(36).slice(2,9)}`;
+    }
+
+    function normalizeEvent(ev){
+      const dayStartAbs = START_HOUR * 60;
+      const dayEndAbs = END_HOUR * 60;
+
+      let startAbs = ev.startMin;
+      let dur = ev.durationMin;
+
+      if (Number.isNaN(startAbs)) startAbs = dayStartAbs;
+      if (Number.isNaN(dur) || dur < 1) dur = 1;
+
+      startAbs = clamp(startAbs, dayStartAbs, dayEndAbs - 1);
+
+      const endAbs = clamp(startAbs + dur, dayStartAbs + 1, dayEndAbs);
+      dur = Math.max(1, endAbs - startAbs);
+
+      return {
+        ...ev,
+        startMin: startAbs,
+        durationMin: dur,
+        categoryName: (String(ev.categoryName || '').trim()).slice(0, 20),
+        label: (String(ev.label || '').trim() || '予定').slice(0, 40),
+      };
+    }
+
+    function save(){
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({ version: 2, events }));
+    }
+
+    function load(){
+      try{
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if(!raw) return;
+        const data = JSON.parse(raw);
+        if(!data || !Array.isArray(data.events)) return;
+        events = data.events
+          .filter(e => e && typeof e.id === 'string')
+          .map(e => normalizeEvent({
+            id: String(e.id),
+            day: clamp(Number(e.day ?? 0), 0, 6),
+            startMin: Number(e.startMin ?? (START_HOUR*60)),
+            durationMin: Number(e.durationMin ?? 60),
+            color: String(e.color ?? '#7aa2ff'),
+            categoryName: String(e.categoryName ?? ''),
+            label: String(e.label ?? '予定'),
+          }));
+      } catch(_e){ /* ignore */ }
+    }
+
+    function formatDuration(mins){
+      const h = Math.floor(mins/60);
+      const m = mins%60;
+      return `${h}:${pad2(m)}`;
+    }
+
+    function humanRange(ev){
+      const start = ev.startMin;
+      const end = ev.startMin + ev.durationMin;
+      return `${minsToHHMM(start)}–${minsToHHMM(end)}`;
+    }
+
+    function luminance(hex){
+      const c = hex.replace('#','');
+      if(c.length !== 6) return 0.5;
+      const r = parseInt(c.slice(0,2),16)/255;
+      const g = parseInt(c.slice(2,4),16)/255;
+      const b = parseInt(c.slice(4,6),16)/255;
+      const a = [r,g,b].map(v => v <= 0.03928 ? v/12.92 : Math.pow((v+0.055)/1.055, 2.4));
+      return 0.2126*a[0] + 0.7152*a[1] + 0.0722*a[2];
+    }
+
+    function textColorFor(bgHex){
+      return luminance(bgHex) > 0.55 ? 'rgba(0,0,0,.88)' : 'rgba(255,255,255,.92)';
+    }
+
+    function escapeHtml(s){
+      return String(s)
+        .replaceAll('&','&amp;')
+        .replaceAll('<','&lt;')
+        .replaceAll('>','&gt;')
+        .replaceAll('"','&quot;')
+        .replaceAll("'",'&#039;');
+    }
+
+    // ====== Render ======
+    function renderHeader(){
+      ttHeader.innerHTML = '';
+      const first = document.createElement('div');
+      first.className = 'cell';
+      first.textContent = '時刻';
+      ttHeader.appendChild(first);
+      for(let d=0; d<7; d++){
+        const c = document.createElement('div');
+        c.className = 'cell';
+        c.textContent = DAYS[d];
+        ttHeader.appendChild(c);
+      }
+    }
+
+    function renderBody(){
+      ttBody.innerHTML = '';
+
+      // Time column
+      const timeCol = document.createElement('div');
+      timeCol.className = 'timeCol';
+      for(let h=START_HOUR; h<END_HOUR; h++){
+        const t = document.createElement('div');
+        t.className = 'timeLabel mono';
+        t.textContent = `${pad2(h)}:00`;
+        timeCol.appendChild(t);
+      }
+      ttBody.appendChild(timeCol);
+
+      // Day columns
+      for(let d=0; d<7; d++){
+        const col = document.createElement('div');
+        col.className = 'dayCol';
+        col.dataset.day = String(d);
+
+        const dayEvents = events
+          .filter(e => e.day === d)
+          .slice()
+          .sort((a,b) => a.startMin - b.startMin || b.durationMin - a.durationMin);
+
+        /** @type {{end:number, lane:number}[]} */
+        const lanes = [];
+
+        for(const ev of dayEvents){
+          const topMinSinceStart = ev.startMin - START_HOUR*60;
+          const top = topMinSinceStart * PX_PER_MIN;
+          const height = ev.durationMin * PX_PER_MIN;
+
+          let lane = 0;
+          while(true){
+            const used = lanes.find(l => l.lane === lane);
+            if(!used){
+              lanes.push({ end: ev.startMin + ev.durationMin, lane });
+              break;
+            }
+            if(ev.startMin >= used.end){
+              used.end = ev.startMin + ev.durationMin;
+              break;
+            }
+            lane++;
+          }
+
+          const el = document.createElement('div');
+          el.className = 'event' + (editMode ? ' editable' : '');
+          el.dataset.id = ev.id;
+          el.style.top = `${top}px`;
+          el.style.height = `${Math.max(20, height)}px`;
+          el.style.background = ev.color;
+          el.style.color = textColorFor(ev.color);
+
+          // overlap visual (max 3 lanes)
+          const usableLane = Math.min(lane, 2);
+          el.style.left = `${6 + usableLane*10}px`;
+          el.style.right = `${6 + usableLane*10}px`;
+          el.style.zIndex = String(10 + lane);
+
+          const badge = document.createElement('div');
+          badge.className = 'badge mono';
+          const sw = document.createElement('span');
+          sw.className = 'sw';
+          sw.style.background = textColorFor(ev.color);
+          badge.appendChild(sw);
+          badge.appendChild(document.createTextNode(humanRange(ev)));
+
+          const title = document.createElement('div');
+          title.style.fontWeight = '850';
+          title.style.marginTop = '6px';
+          title.textContent = ev.label;
+
+          el.appendChild(badge);
+          el.appendChild(title);
+
+          if(ev.categoryName){
+            const cat = document.createElement('small');
+            cat.className = 'mono';
+            cat.textContent = `カテゴリ: ${ev.categoryName}`;
+            el.appendChild(cat);
+          }
+
+          if(editMode){
+            el.addEventListener('click', () => openEditModal(ev.id));
+          }
+
+          col.appendChild(el);
+        }
+
+        ttBody.appendChild(col);
+      }
+    }
+
+    function renderSummary(){
+      const map = new Map();
+      let totalMin = 0;
+
+      for(const ev of events){
+        const cat = (ev.categoryName || '').trim();
+        const key = `${ev.color}|${cat}|${ev.label}`;
+        const cur = map.get(key) || { color: ev.color, categoryName: cat, label: ev.label, minutes: 0 };
+        cur.minutes += ev.durationMin;
+        map.set(key, cur);
+        totalMin += ev.durationMin;
+      }
+
+      totalAll.textContent = `合計: ${formatDuration(totalMin)}`;
+
+      const rows = Array.from(map.values())
+        .sort((a,b) => b.minutes - a.minutes || (a.categoryName||'').localeCompare(b.categoryName||'') || a.label.localeCompare(b.label));
+
+      if(rows.length === 0){
+        summaryArea.innerHTML = `<div style="color: var(--muted);">まだ予定がありません。下のフォームから追加してください。</div>`;
+        return;
+      }
+
+      let html = `
+        <table class="summaryTable">
+          <thead>
+            <tr>
+              <th style="width: 46%">カテゴリ（色＋名前）</th>
+              <th>予定名</th>
+              <th style="width: 18%" class="mono">週合計</th>
+            </tr>
+          </thead>
+          <tbody>
+      `;
+
+      for(const r of rows){
+        html += `
+          <tr>
+            <td>
+              <span class="swatch" style="background:${escapeHtml(r.color)}"></span>
+              <span class="mono">${escapeHtml(r.color)}</span>
+              ${r.categoryName ? ` <span style="color: var(--muted);">(${escapeHtml(r.categoryName)})</span>` : ''}
+            </td>
+            <td>${escapeHtml(r.label)}</td>
+            <td class="mono">${formatDuration(r.minutes)}</td>
+          </tr>
+        `;
+      }
+
+      html += '</tbody></table>';
+      summaryArea.innerHTML = html;
+    }
+
+    function renderAll(){
+      renderHeader();
+      renderBody();
+      renderSummary();
+    }
+
+    // ====== Edit mode ======
+    function setEditMode(on){
+      editMode = on;
+      modeLabel.textContent = editMode ? '編集モード' : '通常モード';
+      toggleEditBtn.textContent = editMode ? '通常モードに戻す' : '編集モードにする';
+      editDot.style.background = editMode ? 'var(--danger)' : 'var(--accent)';
+      renderAll();
+    }
+
+    // ====== Modal ======
+    function openModal(){
+      modalBackdrop.style.display = 'flex';
+      modalBackdrop.setAttribute('aria-hidden', 'false');
+    }
+    function closeModal(){
+      modalBackdrop.style.display = 'none';
+      modalBackdrop.setAttribute('aria-hidden', 'true');
+      editIdEl.value = '';
+      editHint.textContent = '';
+    }
+
+    function openEditModal(id){
+      const ev = events.find(e => e.id === id);
+      if(!ev) return;
+
+      editIdEl.value = ev.id;
+      editDayEl.value = String(ev.day);
+      editStartEl.value = minsToHHMM(ev.startMin);
+      editDurationEl.value = String(ev.durationMin);
+      editColorEl.value = ev.color;
+      editCatNameEl.value = ev.categoryName || '';
+      editLabelEl.value = ev.label;
+      editHint.innerHTML = `現在: <b class="mono">${DAYS[ev.day]} ${humanRange(ev)}</b>（${ev.durationMin}分）`;
+
+      openModal();
+    }
+
+    function saveEdit(){
+      const id = editIdEl.value;
+      const idx = events.findIndex(e => e.id === id);
+      if(idx < 0) return;
+
+      const day = clamp(Number(editDayEl.value), 0, 6);
+      const startAbs = hhmmToMins(editStartEl.value);
+      const dur = Number(editDurationEl.value);
+      const color = String(editColorEl.value || '#7aa2ff');
+      const categoryName = String(editCatNameEl.value || '').trim().slice(0, 20);
+      const label = (String(editLabelEl.value || '').trim() || '予定').slice(0, 40);
+
+      if(startAbs === null || Number.isNaN(dur) || dur < 1){
+        alert('開始時刻と何分（1以上）を正しく入力してください。');
+        return;
+      }
+
+      const next = normalizeEvent({
+        id,
+        day,
+        startMin: startAbs,
+        durationMin: Math.round(dur),
+        color,
+        categoryName,
+        label,
+      });
+
+      events[idx] = next;
+      save();
+      renderAll();
+      closeModal();
+    }
+
+    function deleteEdit(){
+      const id = editIdEl.value;
+      const idx = events.findIndex(e => e.id === id);
+      if(idx < 0) return;
+      const ev = events[idx];
+      if(!confirm(`削除しますか？\n${DAYS[ev.day]} ${humanRange(ev)} / ${ev.label}`)) return;
+      events.splice(idx, 1);
+      save();
+      renderAll();
+      closeModal();
+    }
+
+    // ====== Add event ======
+    function addEventFromForm(){
+      const day = clamp(Number(dayEl.value), 0, 6);
+      const startAbs = hhmmToMins(startEl.value);
+      const durationMin = Number(durationEl.value);
+      const color = String(colorEl.value || '#7aa2ff');
+      const categoryName = String(catNameEl.value || '').trim().slice(0, 20);
+      const label = (String(labelEl.value || '').trim() || '予定').slice(0, 40);
+
+      if(startAbs === null){
+        alert('開始時刻を正しく入力してください。');
+        return;
+      }
+      if(Number.isNaN(durationMin) || durationMin < 1){
+        alert('何分（1以上）を入力してください。');
+        return;
+      }
+      if(!label){
+        alert('予定名（時間割に表示する文字）を入力してください。');
+        return;
+      }
+
+      const ev = normalizeEvent({
+        id: uid(),
+        day,
+        startMin: startAbs,
+        durationMin: Math.round(durationMin),
+        color,
+        categoryName,
+        label,
+      });
+
+      events.push(ev);
+      save();
+      renderAll();
+
+      // keep day/color/category, clear label only
+      labelEl.value = '';
+      labelEl.focus();
+    }
+
+    // ====== Misc ======
+    function fillStartNow(){
+      const now = new Date();
+      const h = now.getHours();
+      const m = now.getMinutes();
+      const mm = Math.floor(m/5)*5;
+      startEl.value = `${pad2(h)}:${pad2(mm)}`;
+    }
+
+    function hardReset(){
+      if(!confirm('本当に全消去しますか？\n（ローカルストレージのデータも消えます）')) return;
+      events = [];
+      localStorage.removeItem(STORAGE_KEY);
+      closeModal();
+      setEditMode(false);
+      renderAll();
+    }
+
+    // ====== Wiring ======
+    addForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      addEventFromForm();
+    });
+
+    toggleEditBtn.addEventListener('click', () => setEditMode(!editMode));
+    resetBtn.addEventListener('click', hardReset);
+    fillNowBtn.addEventListener('click', () => fillStartNow());
+
+    closeModalBtn.addEventListener('click', closeModal);
+    modalBackdrop.addEventListener('click', (e) => { if(e.target === modalBackdrop) closeModal(); });
+
+    saveBtn.addEventListener('click', saveEdit);
+    deleteBtn.addEventListener('click', deleteEdit);
+
+    window.addEventListener('keydown', (e) => {
+      if(e.key === 'Escape' && modalBackdrop.style.display === 'flex') closeModal();
+    });
+
+    // ====== Init ======
+    renderHeader();
+    load();
+    setEditMode(false);
+    renderAll();
+  </script>
+</body>
+</html>
